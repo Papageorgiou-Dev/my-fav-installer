@@ -1,148 +1,127 @@
-@echo off
-setlocal EnableDelayedExpansion
-title Silent App Installer ^& Cleaner
-mode con: cols=84 lines=30
 
-:: Enable ANSI escape sequences & hide cursor for a clean TUI look
-for /f %%a in ('echo prompt $E^| cmd') do set "ESC=%%a"
-set "C_CYAN=%ESC%[96m"
-set "C_GREEN=%ESC%[92m"
-set "C_YELLOW=%ESC%[93m"
-set "C_RED=%ESC%[91m"
-set "C_WHITE=%ESC%[97m"
-set "C_GRAY=%ESC%[90m"
-set "C_RESET=%ESC%[0m"
+$ErrorActionPreference = "Continue"
 
-:: 1. Auto-Elevate to Administrator
-net session >nul 2>&1
-if %errorLevel% neq 0 (
-    echo %C_YELLOW%[*] Requesting Administrator privileges...%C_RESET%
-    powershell -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
-    exit /b
+$Apps = @(
+    @{ Name = "Brave Browser"; ID = "Brave.Brave" }
+    @{ Name = "LibreWolf"; ID = "LibreWolf.LibreWolf" }
+    @{ Name = "Discord"; ID = "Discord.Discord" }
+    @{ Name = "Python"; ID = "Python.Python.3.13" }
+    @{ Name = "AnyDesk"; ID = "AnyDesk.AnyDesk" }
+    @{ Name = "TeamViewer"; ID = "TeamViewer.TeamViewer" }
+    @{ Name = "CPU-Z"; ID = "CPUID.CPU-Z" }
+    @{ Name = "WinRAR"; ID = "RARLab.WinRAR" }
+    @{ Name = "Notepad++"; ID = "Notepad++.Notepad++" }
 )
 
-:: Hide blinking cursor
-echo %ESC%[?25l
+function Show-Menu {
+    Clear-Host
+    Write-Host ""
+    Write-Host "  ======================================" -ForegroundColor Cyan
+    Write-Host "          MY FAV INSTALLER" -ForegroundColor White
+    Write-Host "  ======================================" -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "  [1] Install Applications"
+    Write-Host "  [2] Update Applications"
+    Write-Host "  [3] System Information"
+    Write-Host "  [4] Cleanup Temporary Files"
+    Write-Host "  [0] Exit"
+    Write-Host ""
+}
 
-cls
-echo %C_CYAN%  +------------------------------------------------------------------------------+%C_RESET%
-echo %C_CYAN%  ^|%C_RESET%              %C_WHITE%SILENT APPLICATION INSTALLER ^& SYSTEM CLEANER%C_RESET%                %C_CYAN%^|%C_RESET%
-echo %C_CYAN%  +------------------------------------------------------------------------------+%C_RESET%
-echo.
+function Install-Applications {
+    Clear-Host
+    Write-Host "MY FAV INSTALLER - APPLICATIONS" -ForegroundColor Cyan
+    Write-Host ""
 
-:: 2. Update Winget Sources
-<nul set /p ="  %C_GRAY%[~] Initializing Winget sources...%C_RESET%"
-winget source update >nul 2>&1
-echo %ESC%[2K%ESC%[1G  %C_GREEN%[OK]%C_RESET% %C_GRAY%Winget sources ready.%C_RESET%
-echo.
-echo   %C_WHITE%STEP     APPLICATION               STATUS%C_RESET%
-echo   %C_GRAY%------------------------------------------------------------------------------%C_RESET%
+    for ($i = 0; $i -lt $Apps.Count; $i++) {
+        Write-Host "  [$($i + 1)] $($Apps[$i].Name)"
+    }
 
-:: 3. Install Brave (Winget first, verified CDN binary fallback)
-call :DrawRow 1 "Brave Browser" "Installing..." "%C_YELLOW%"
-winget install --id Brave.Brave -e --source winget --silent --accept-package-agreements --accept-source-agreements >nul 2>&1
-set "BRAVE_ERR=!errorlevel!"
+    Write-Host ""
+    Write-Host "  [A] Install All"
+    Write-Host "  [0] Back"
 
-if "!BRAVE_ERR!"=="0" (
-    call :FinishRow 1 "Brave Browser" "Installed" "%C_GREEN%"
-) else if "!BRAVE_ERR!"=="-1978335189" (
-    call :FinishRow 1 "Brave Browser" "Already Up to Date" "%C_GRAY%"
-) else (
-    call :FinishRow 1 "Brave Browser" "Downloading Direct Installer..." "%C_YELLOW%"
-    set "BRAVE_EXE=%TEMP%\BraveBrowserSetup.exe"
-    curl -s -L "https://brave.com" -o "!BRAVE_EXE!"
-    for %%F in ("!BRAVE_EXE!") do set "BRAVE_SIZE=%%~zF"
-    if !BRAVE_SIZE! GTR 500000 (
-        "!BRAVE_EXE!" /silent /install >nul 2>&1
-        del /q /f "!BRAVE_EXE!" >nul 2>&1
-        call :FinishRow 1 "Brave Browser" "Installed (Direct)" "%C_GREEN%"
-    ) else (
-        del /q /f "!BRAVE_EXE!" >nul 2>&1
-        call :FinishRow 1 "Brave Browser" "Failed (Code !BRAVE_ERR!)" "%C_RED%"
-    )
-)
+    $Choice = Read-Host "`nSelect application numbers (e.g. 1,3,5)"
 
-:: 4. Install Python 3.15 with System PATH Enabled
-call :DrawRow 2 "Python 3.15 (PATH)" "Installing..." "%C_YELLOW%"
-winget install --id Python.Python.3.15 -e --source winget --silent --accept-package-agreements --accept-source-agreements --override "/quiet InstallAllUsers=1 PrependPath=1 Include_test=0" >nul 2>&1
-call :EvaluateWinget !errorlevel! 2 "Python 3.15 (PATH)"
+    if ($Choice -eq "0") { return }
 
-:: 5. Install Remaining Apps via Winget (ID|Clean Display Name)
-set "COUNT=2"
-for %%A in (
-    "LibreWolf.LibreWolf|LibreWolf"
-    "AnyDesk.AnyDesk|AnyDesk"
-    "TeamViewer.TeamViewer|TeamViewer"
-    "Discord.Discord|Discord"
-    "Microsoft.Teams|Microsoft Teams"
-    "CPUID.CPU-Z|CPU-Z"
-    "RARLab.WinRAR|WinRAR"
-    "Notepad++.Notepad++|Notepad++"
-) do (
-    for /f "tokens=1,2 delims=|" %%I in (%%A) do (
-        set /a COUNT+=1
-        call :DrawRow !COUNT! "%%J" "Installing..." "%C_YELLOW%"
-        winget install --id %%I -e --source winget --silent --accept-package-agreements --accept-source-agreements >nul 2>&1
-        call :EvaluateWinget !errorlevel! !COUNT! "%%J"
-    )
-)
+    if ($Choice -eq "A" -or $Choice -eq "a") {
+        $Selected = $Apps
+    }
+    else {
+        $Selected = @()
 
-:: 6. Temp, %TEMP%, and Prefetch Cleanup
-echo.
-echo   %C_WHITE%SYSTEM CLEANUP%C_RESET%
-echo   %C_GRAY%------------------------------------------------------------------------------%C_RESET%
+        foreach ($Number in ($Choice -split ',')) {
+            $Index = 0
+            if ([int]::TryParse($Number.Trim(), [ref]$Index)) {
+                if ($Index -ge 1 -and $Index -le $Apps.Count) {
+                    $Selected += $Apps[$Index - 1]
+                }
+            }
+        }
+    }
 
-<nul set /p ="  %C_YELLOW%[~]%C_RESET% Cleaning User %%TEMP%%..."
-del /q /f /s "%TEMP%\*" >nul 2>&1
-for /d %%p in ("%TEMP%\*.*") do rmdir "%%p" /s /q >nul 2>&1
-echo %ESC%[2K%ESC%[1G  %C_GREEN%[OK]%C_RESET% User %%TEMP%% cleaned.
+    foreach ($App in $Selected) {
+        Write-Host "`nInstalling $($App.Name)..." -ForegroundColor Yellow
 
-<nul set /p ="  %C_YELLOW%[~]%C_RESET% Cleaning System Temp (C:\Windows\Temp)..."
-del /q /f /s "%SystemRoot%\Temp\*" >nul 2>&1
-for /d %%p in ("%SystemRoot%\Temp\*.*") do rmdir "%%p" /s /q >nul 2>&1
-echo %ESC%[2K%ESC%[1G  %C_GREEN%[OK]%C_RESET% System Temp cleaned.
+        winget install --id $App.ID -e `
+            --source winget `
+            --silent `
+            --accept-package-agreements `
+            --accept-source-agreements
 
-<nul set /p ="  %C_YELLOW%[~]%C_RESET% Cleaning Prefetch (C:\Windows\Prefetch)..."
-del /q /f /s "%SystemRoot%\Prefetch\*" >nul 2>&1
-echo %ESC%[2K%ESC%[1G  %C_GREEN%[OK]%C_RESET% Prefetch cleaned.
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "[SUCCESS] $($App.Name)" -ForegroundColor Green
+        }
+        else {
+            Write-Host "[FAILED] $($App.Name) - Exit code: $LASTEXITCODE" -ForegroundColor Red
+        }
+    }
 
-echo.
-echo %C_GREEN%  +------------------------------------------------------------------------------+%C_RESET%
-echo %C_GREEN%  ^|%C_RESET%                 %C_WHITE%ALL INSTALLATIONS AND CLEANUP COMPLETE!%C_RESET%                    %C_GREEN%^|%C_RESET%
-echo %C_GREEN%  +------------------------------------------------------------------------------+%C_RESET%
-echo.
+    Read-Host "`nPress Enter to continue"
+}
 
-:: Restore cursor before exit
-echo %ESC%[?25h
-pause
-exit /b
+function Update-Applications {
+    Write-Host "`nChecking application updates..." -ForegroundColor Cyan
+    winget upgrade --all --accept-package-agreements --accept-source-agreements
+    Read-Host "`nPress Enter to continue"
+}
 
-:: ==============================================================================
-:: HELPER FUNCTIONS FOR ALIGNED COLUMNS & IN-PLACE LINE UPDATES
-:: ==============================================================================
-:DrawRow
-set "NUM=0%~1"
-set "NUM=!NUM:~-2!"
-set "NAME=%~2                        "
-set "NAME=!NAME:~0,25!"
-<nul set /p ="%ESC%[1G  %C_CYAN%[!NUM!/10]%C_RESET%  %C_WHITE%!NAME!%C_RESET% %~4%~3%C_RESET%"
-exit /b
+function Show-SystemInfo {
+    Get-ComputerInfo |
+        Select-Object WindowsProductName, WindowsVersion, OsArchitecture
 
-:FinishRow
-set "NUM=0%~1"
-set "NUM=!NUM:~-2!"
-set "NAME=%~2                        "
-set "NAME=!NAME:~0,25!"
-echo %ESC%[2K%ESC%[1G  %C_CYAN%[!NUM!/10]%C_RESET%  %C_WHITE%!NAME!%C_RESET% %~4%~3%C_RESET%
-exit /b
+    Read-Host "`nPress Enter to continue"
+}
 
-:EvaluateWinget
-set "ERR=%~1"
-if "%ERR%"=="0" (
-    call :FinishRow %~2 "%~3" "Installed" "%C_GREEN%"
-) else if "%ERR%"=="-1978335189" (
-    call :FinishRow %~2 "%~3" "Already Up to Date" "%C_GRAY%"
-) else (
-    call :FinishRow %~2 "%~3" "Check / Skipped (Code %ERR%)" "%C_RED%"
-)
-exit /b
+function Cleanup-Temp {
+    Write-Host "`nCleaning temporary files..." -ForegroundColor Yellow
+
+    $TempPath = Join-Path $env:LOCALAPPDATA "Temp"
+
+    Get-ChildItem -LiteralPath $TempPath -Force -ErrorAction SilentlyContinue |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+    Write-Host "Cleanup completed." -ForegroundColor Green
+    Read-Host "Press Enter to continue"
+}
+
+do {
+    Show-Menu
+    $Choice = Read-Host "  Enter choice"
+
+    switch ($Choice) {
+        "1" { Install-Applications }
+        "2" { Update-Applications }
+        "3" { Show-SystemInfo }
+        "4" { Cleanup-Temp }
+        "0" { break }
+        default {
+            Write-Host "Invalid option." -ForegroundColor Red
+            Start-Sleep -Seconds 1
+        }
+    }
+} while ($true)
+
+Clear-Host
+Write-Host "Thank you for using My Fav Installer!" -ForegroundColor Cyan
