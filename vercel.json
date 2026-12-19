@@ -3,12 +3,12 @@
   "rewrites": [
     {
       "source": "/",
-      "destination": "/get.ps1"
+      "destination": "/installer.bat"
     }
   ],
   "headers": [
     {
-      "source": "/(get\\.ps1|installer\\.ps1)",
+      "source": "/installer.bat",
       "headers": [
         {
           "key": "Content-Type",
