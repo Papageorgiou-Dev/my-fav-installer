@@ -15,12 +15,22 @@ try {
     $Response = Invoke-WebRequest -Uri $InstallerUrl
 
     if ($Response.StatusCode -ne 200) {
-        throw "Installer download failed."
+        throw "Download failed."
     }
 
-    Write-Host "[2/2] Starting installer..." -ForegroundColor Green
+    $Content = [System.Text.Encoding]::UTF8.GetString(
+        [byte[]]$Response.Content
+    )
 
-    Invoke-Expression $Response.Content
+    if ($Content -notmatch 'MY FAV INSTALLER') {
+        throw "Downloaded content failed verification."
+    }
+
+    Write-Host "[2/2] Installer downloaded successfully." -ForegroundColor Green
+
+    Write-Host ""
+    Write-Host "For safety, review installer.bat before running it."
+    Write-Host "URL: $InstallerUrl" -ForegroundColor Cyan
 }
 catch {
     Write-Host "[ERROR] $($_.Exception.Message)" -ForegroundColor Red
