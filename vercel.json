@@ -7,7 +7,7 @@
   ],
   "headers": [
     {
-      "source": "/(get\\.ps1|installer\\.cmd)",
+      "source": "/(get\\.ps1|installer\\.bat)",
       "headers": [
         {
           "key": "Content-Type",
