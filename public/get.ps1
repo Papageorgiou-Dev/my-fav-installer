@@ -1,30 +1,33 @@
 
-# Self-elevate to Administrator if needed
-if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    Start-Process powershell.exe -ArgumentList '-NoProfile -ExecutionPolicy Bypass -Command "irm https://my-fav-installer.vercel.app | iex"' -Verb RunAs
-    exit
-}
-
 $ErrorActionPreference = "Stop"
 
-$BatchUrl = "https://my-fav-installer.vercel.app/installer.bat"
-$TempFile = Join-Path $env:TEMP "SilentInstaller.bat"
+$InstallerUrl = "https://my-fav-installer.vercel.app/installer.bat"
+$DownloadPath = Join-Path $env:USERPROFILE "Downloads"
+$InstallerPath = Join-Path $DownloadPath "MyFavInstaller.bat"
 
 try {
-    Write-Host "Fetching installer..." -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "====================================" -ForegroundColor Cyan
+    Write-Host "       MY FAV INSTALLER" -ForegroundColor White
+    Write-Host "====================================" -ForegroundColor Cyan
+    Write-Host ""
 
-    Invoke-WebRequest -Uri $BatchUrl -OutFile $TempFile
+    Write-Host "[1/2] Downloading installer..." -ForegroundColor Yellow
 
-    if ((Get-Item $TempFile).Length -lt 100) {
-        throw "Downloaded installer is unexpectedly small."
+    Invoke-WebRequest -Uri $InstallerUrl -OutFile $InstallerPath
+
+    if (!(Test-Path $InstallerPath) -or (Get-Item $InstallerPath).Length -lt 100) {
+        throw "Downloaded file is missing or invalid."
     }
 
-    Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$TempFile`"" -Wait
+    Write-Host "[2/2] Download completed!" -ForegroundColor Green
+    Write-Host ""
+    Write-Host "Saved to: $InstallerPath" -ForegroundColor Cyan
+    Write-Host ""
+    Write-Host "Review the file before running it."
 }
 catch {
-    Write-Host "Installer failed: $_" -ForegroundColor Red
-    Read-Host "Press Enter to exit"
+    Write-Host "ERROR: $_" -ForegroundColor Red
 }
-finally {
-    Remove-Item $TempFile -Force -ErrorAction SilentlyContinue
-}
+
+Read-Host "Press Enter to exit"
