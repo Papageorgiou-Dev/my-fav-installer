@@ -6,7 +6,7 @@ if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]:
 
 $ErrorActionPreference = "Stop"
 
-$BatchUrl = "https://vercel.app"
+$BatchUrl = "https://my-fav-installer.vercel.app"
 $TempFile = Join-Path $env:TEMP "SilentInstaller_$(Get-Random).bat"
 
 try {
