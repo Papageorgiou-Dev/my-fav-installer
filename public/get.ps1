@@ -1,3 +1,9 @@
+# Self-elevate get.ps1 to Admin if needed
+if (!([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -Command `"irm https://vercel.app | iex`"" -Verb RunAs
+    exit
+}
+
 $ErrorActionPreference = "Stop"
 
 $BatchUrl = "https://vercel.app"
