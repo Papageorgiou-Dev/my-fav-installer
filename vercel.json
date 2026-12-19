@@ -1,3 +1,4 @@
+
 {
   "rewrites": [
     {
@@ -7,7 +8,7 @@
   ],
   "headers": [
     {
-      "source": "/(get\\.ps1|installer\\.bat)",
+      "source": "/(get\\.ps1|installer\\.ps1)",
       "headers": [
         {
           "key": "Content-Type",
